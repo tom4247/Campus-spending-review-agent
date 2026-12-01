@@ -74,12 +74,30 @@ class RentalPriceTests(unittest.TestCase):
         ))
         client = Mock()
         client.responses.create.side_effect = [SimpleNamespace(status='incomplete'), response(research, [sources])]
-        with patch('market_prices.published_cargo_van_rate') as fetch:
+        with patch('market_prices.published_cargo_van_rate', return_value=None):
             market = search_market_prices(client, 'mock-model', {}, RENTAL_REQUEST, MESSAGES)
-            fetch.assert_not_called()
         self.assertEqual(client.responses.create.call_count, 2)
         self.assertEqual(market['status'], 'benchmark')
         self.assertEqual([option['total_usd'] for option in market['options']], ['125.00'])
+
+    def test_public_provider_benchmark_replaces_a_provisional_search_rate(self):
+        guide = 'https://example.com/program-rates'
+        research = {
+            'scope': 'Same-day Pittsburgh van, 100 miles.', 'assumptions': 'Past program rate.',
+            'missing_details': '', 'routine_estimate': False,
+            'prices': [
+                {'provider': 'Rental program', 'total_usd': '68.50', 'url': guide, 'price_type': 'benchmark',
+                 'availability': 'unverified', 'rate_components': [], 'terms': 'Archived program benchmark.'},
+            ],
+        }
+        source = SimpleNamespace(type='web_search_call', action=SimpleNamespace(sources=[SimpleNamespace(url=guide)]))
+        client = Mock()
+        client.responses.create.return_value = response(research, [source])
+        with patch('rental_prices.urlopen', return_value=BytesIO(RATE_PAGE)):
+            market = search_market_prices(client, 'mock-model', {}, RENTAL_REQUEST, MESSAGES)
+        self.assertEqual(client.responses.create.call_count, 1)
+        self.assertEqual([option['url'] for option in market['options']], [RATE_GUIDE])
+        self.assertEqual(market['options'][0]['total_usd'], '118.95')
 
     def test_daily_rate_fallback_requires_compatible_rental_terms(self):
         self.assertEqual(one_day_van_miles(RENTAL_PROMPT), 100)

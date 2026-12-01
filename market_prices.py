@@ -82,7 +82,8 @@ SEARCH_INSTRUCTIONS = (
     'benchmarks or quote_required, and rate_components empty for other entries. '
     'Mark availability confirmed only when the provider shows the item available for the '
     'requested dates or time. Use unverified when availability requires a form or the page only lists the item. '
-    'Exclude membership-only pricing unless the requester’s eligibility is confirmed. '
+    'Use public rates. Exclude archived rates and special rates for members, institutions, governments, '
+    'or companies unless the requester confirms eligibility. '
     'Retain useful local options even if exact totals are unavailable. Use one common reference scenario, '
     'list any assumptions, and set scope to the comparison terms. Set routine_estimate true only for a '
     'standard purchase with a known quantity that can be priced from a published menu or catalog, including '
@@ -169,8 +170,10 @@ def search_market_prices(client, model, reasoning, request, messages):
                         'Use an item price multiplied by the requested quantity as a benchmark when needed. '
                         'Return that listing in prices even when checkout or inventory cannot be confirmed.'
                     )
-                elif market['status'] in ('supported', 'above_range', 'benchmark'):
+                elif market['status'] in ('supported', 'above_range'):
                     return market
+                elif market['status'] == 'benchmark':
+                    break
             else:
                 logger.warning('Market search returned an incomplete response')
                 if not van_rental:
@@ -196,7 +199,8 @@ def search_market_prices(client, model, reasoning, request, messages):
                 },
                 {RATE_GUIDE}, require_availability=True, one_day_rental=True,
             )
-            benchmark['options'].extend(option for option in market['options'][:3] if option['url'] != RATE_GUIDE)
+            leads = [option for option in market['options'] if option['price_type'] == 'quote_required']
+            benchmark['options'].extend(leads[:3])
             return benchmark
     return market
 
