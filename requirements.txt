@@ -1,4 +1,4 @@
-# Versions tested together for the Streamlit demo and OpenAI structured responses.
+# Versions tested for the Streamlit demo, structured responses, and rental price recovery.
 streamlit==1.53.1
 openai==2.21.0
 python-dotenv==1.2.1
